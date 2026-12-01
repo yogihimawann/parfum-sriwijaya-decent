@@ -1,0 +1,162 @@
+--- a/index.php
++++ b/index.php
+@@ -9,6 +9,8 @@
+ require_once __DIR__ . '/koneksi.php';
+ require_once __DIR__ . '/ai_advisor.php';
+ 
++const WA_TOKO = '6282179618320'; // tombol "Hubungi WhatsApp" (permanen)
++
+ $db = db();
+ $set = pengaturan();
+ $aksi = (string)($_GET['aksi'] ?? $_POST['aksi'] ?? '');
+@@ -157,7 +159,7 @@
+         'slot' => AI_SLOT[$p['time_slot']], 'waktu' => $p['waktu_label'], 'env' => implode(' / ', array_map('ucfirst', $p['lingkungan'])),
+         'gender' => implode(' / ', array_map('ucfirst', $p['gender'])), 'vs' => ai_vs_text($p), 'harga' => $harga, 'flash' => flash_aktif($p),
+         'rating' => $rating[$p['id']] ?? ['a' => 0, 'n' => 0]];
+-    if (discovery_layak($p)) { $discovery[] = ['id' => $p['id'], 'brand' => $p['brand'], 'nama' => $p['nama'], 'cat' => implode(', ', array_map('ai_label_vibe', array_slice($p['vibe'], 0, 3)))]; }
++    if (discovery_layak($p)) { $discovery[] = ['id' => $p['id'], 'brand' => $p['brand'], 'nama' => $p['nama'], 'tier' => $kat[$p['tier']] ?? $p['tier'], 'cat' => implode(', ', array_map('ai_label_vibe', array_slice($p['vibe'], 0, 3)))]; }
+ }
+ $jam = jam_status();
+ $cfg = ['csrf' => csrf_token(), 'produk' => $js, 'toko' => [TOKO_LAT, TOKO_LNG], 'tokoNama' => TOKO_NAMA, 'botol' => BOTOL, 'metode' => METODE_BAYAR,
+@@ -188,6 +190,15 @@
+ <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&display=swap">
+ <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
+ <link rel="stylesheet" href="style.css">
++<style>
++/* Tombol mengambang kanan-bawah (ditumpuk vertikal agar tidak saling menimpa): AI 16px · WhatsApp 72px · bar bandingkan 132px */
++.fab{bottom:calc(16px + env(safe-area-inset-bottom,0px))}
++.fab-wa{position:fixed;right:16px;bottom:calc(72px + env(safe-area-inset-bottom,0px));z-index:30;display:inline-flex;align-items:center;gap:8px;padding:.72rem 1.1rem;border-radius:99px;font:700 .88rem var(--sans);color:#06260f;text-decoration:none;background:linear-gradient(135deg,#7bf3a8,#25d366 55%,#128c4a);box-shadow:0 10px 24px -8px #25d366aa;transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
++.fab-wa:hover{transform:translateY(-2px);box-shadow:0 14px 28px -8px #25d366}
++.fab-wa svg{flex:none}
++.bar{bottom:calc(132px + env(safe-area-inset-bottom,0px))}
++@media (max-width:420px){.fab-wa span{display:none}.fab-wa{padding:.8rem}}
++</style>
+ </head><body>
+ <header class="site-head"><div>
+  <a class="brand" href="index.php"><span class="logo">S</span><div><b><?= h($set['nama_toko']) ?></b><span>Unsri Decant Hub</span></div></a>
+@@ -211,7 +222,7 @@
+ <section id="katalog" class="sec on">
+  <?php if ((int)$set['discovery_aktif'] && $discovery): ?>
+  <div class="disc card" id="discovery">
+-  <div><span class="eyebrow">Paket Discovery Set</span><h2>Coba 3 Wangi, Satu Harga</h2><p>Pilih bebas <b>3 parfum berbeda</b> dari koleksi kami dalam ukuran <b>2 ml</b>. Cara termudah menemukan signature scent-mu sebelum membeli ukuran besar.</p></div>
++  <div><span class="eyebrow">Paket Discovery Set</span><h2>Coba 3 Wangi, Satu Harga</h2><p>Pilih bebas <b>3 parfum berbeda</b> dari koleksi <b>lokal (Tier C &amp; D)</b> dalam ukuran <b>2 ml</b>. Cara termudah menemukan signature scent-mu sebelum membeli ukuran besar.</p></div>
+   <div class="row" style="gap:18px"><div class="harga" style="flex-direction:column;align-items:flex-start"><b><?= rp($set['discovery_harga']) ?></b><span class="kecil mu">per paket · 3 × 2 ml</span></div><button class="btn btn-lg" onclick="bukaDiscovery()">Pilih 3 Parfum</button></div>
+  </div>
+  <?php endif; ?>
+@@ -293,6 +304,7 @@
+ </footer>
+ 
+ <button class="btn bar" id="cmpBar" onclick="lihatCmp()"></button>
++<a class="fab-wa" href="https://wa.me/<?= WA_TOKO ?>" target="_blank" rel="noopener" aria-label="Hubungi WhatsApp"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12.04 2a9.9 9.9 0 0 0-8.5 14.9L2 22l5.25-1.38A9.9 9.9 0 1 0 12.04 2zm5.8 14.1c-.25.7-1.45 1.33-2 1.4-.52.07-1.17.1-1.88-.12a17 17 0 0 1-1.7-.63c-3-1.3-4.95-4.3-5.1-4.5-.15-.2-1.2-1.6-1.2-3.05s.76-2.16 1.03-2.46c.27-.3.6-.37.8-.37h.57c.18 0 .43-.07.67.52l.93 2.27c.07.15.12.32.02.5-.1.2-.15.32-.3.5l-.45.52c-.15.15-.3.3-.13.6.17.3.77 1.27 1.65 2.05 1.13 1 2.1 1.32 2.4 1.47.3.15.47.12.65-.07.17-.2.75-.87.95-1.17.2-.3.4-.25.67-.15l2.12 1c.28.15.47.22.54.35.07.12.07.7-.17 1.4z"/></svg><span>Hubungi WhatsApp</span></a>
+ <button class="btn fab" onclick="pilihTab('ai');scrollTo({top:0,behavior:'smooth'})">🤖 Tanya AI Parfum</button>
+ <div id="md" onclick="if(event.target.id==='md')tutupModal()"><div class="card" id="mdIsi"></div></div>
+ 
+@@ -341,7 +353,7 @@
+  const d=Math.floor(s/86400),h=Math.floor(s%86400/3600),m=Math.floor(s%3600/60),x=s%60,p=n=>String(n).padStart(2,'0');e.textContent='Promo Berakhir Dalam '+(d?d+'h ':'')+p(h)+':'+p(m)+':'+p(x)})}
+ tickCD();setInterval(tickCD,1000);
+ /* keranjang (slide-over) */
+-let cart=JSON.parse(localStorage.getItem('ss_cart')||'[]').filter(x=>x.tipe==='discovery'?(x.picks||[]).length===3&&SS.discovery.aktif&&x.picks.every(i=>SS.produk[i]):SS.produk[x.id]);
++let cart=JSON.parse(localStorage.getItem('ss_cart')||'[]').filter(x=>x.tipe==='discovery'?(x.picks||[]).length===3&&SS.discovery.aktif&&x.picks.every(i=>SS.discovery.eligible.some(e=>e.id===i)):SS.produk[x.id]);
+ function simpan(){localStorage.setItem('ss_cart',JSON.stringify(cart));$('cartN').textContent=cart.reduce((a,c)=>a+c.qty,0)}
+ function tambah(id,ml,q=1){const e=cart.find(c=>!c.tipe&&c.id===id&&c.ml===ml);if(e)e.qty+=q;else cart.push({id,ml,qty:q,bt:0});simpan();renderCart()}
+ function tambahKatalog(id){const v=$('sz'+id).value;tambah(id,v==='FB'?0:parseInt(v));bukaKeranjang()}
+@@ -384,8 +396,8 @@
+ /* Paket Discovery Set: pilih tepat 3 parfum (2 ml) */
+ let dsPicks=[],dsEdit=-1;
+ function bukaDiscovery(idx=-1){dsEdit=idx;dsPicks=idx>=0?[...cart[idx].picks]:[];
+- modal(`<h2>Paket Discovery Set</h2><p class="kecil mu">Pilih tepat <b>3 parfum berbeda</b> (ukuran 2 ml). Harga flat ${rp(SS.discovery.harga)} per paket.</p><input id="dsCari" placeholder="Cari parfum…" oninput="dsRender()"><div id="dsList" class="ds-list"></div><div class="rr"><span id="dsInfo" class="kecil"></span><div class="row"><button class="btn2" onclick="tutupModal()">Batal</button><button class="btn" id="dsOk" onclick="dsSimpan()">Simpan ke keranjang</button></div></div>`);dsRender()}
+-function dsRender(){const q=($('dsCari').value||'').toLowerCase();$('dsList').innerHTML=SS.discovery.eligible.filter(p=>(p.brand+' '+p.nama+' '+p.cat).toLowerCase().includes(q)).map(p=>`<label class="ds-item ${dsPicks.includes(p.id)?'on':''}"><input type="checkbox" ${dsPicks.includes(p.id)?'checked':''} onchange="dsToggle(${p.id},this)"><span><b>${esc(p.nama)}</b> <span class="mu kecil">${esc(p.brand)}${p.cat?' · '+esc(p.cat):''}</span></span></label>`).join('')||'<div class="mu">Tidak ada parfum yang cocok.</div>';dsInfo()}
++ modal(`<h2>Paket Discovery Set</h2><p class="kecil mu">Pilih tepat <b>3 parfum berbeda</b> dari <b>lokal Tier C &amp; D</b> (ukuran 2 ml). Harga flat ${rp(SS.discovery.harga)} per paket.</p><input id="dsCari" placeholder="Cari parfum…" oninput="dsRender()"><div id="dsList" class="ds-list"></div><div class="rr"><span id="dsInfo" class="kecil"></span><div class="row"><button class="btn2" onclick="tutupModal()">Batal</button><button class="btn" id="dsOk" onclick="dsSimpan()">Simpan ke keranjang</button></div></div>`);dsRender()}
++function dsRender(){const q=($('dsCari').value||'').toLowerCase();$('dsList').innerHTML=SS.discovery.eligible.filter(p=>(p.brand+' '+p.nama+' '+p.cat+' '+p.tier).toLowerCase().includes(q)).map(p=>`<label class="ds-item ${dsPicks.includes(p.id)?'on':''}"><input type="checkbox" ${dsPicks.includes(p.id)?'checked':''} onchange="dsToggle(${p.id},this)"><span><b>${esc(p.nama)}</b> <span class="mu kecil">${esc(p.brand)} · ${esc(p.tier)}${p.cat?' · '+esc(p.cat):''}</span></span></label>`).join('')||'<div class="mu">Tidak ada parfum yang cocok.</div>';dsInfo()}
+ function dsToggle(id,cb){const i=dsPicks.indexOf(id);if(i>=0)dsPicks.splice(i,1);else if(dsPicks.length>=3){cb.checked=false;return toast('Maksimal 3 parfum untuk satu paket.')}else dsPicks.push(id);dsRender()}
+ function dsInfo(){$('dsInfo').textContent='Terpilih '+dsPicks.length+'/3'+(dsPicks.length?': '+dsPicks.map(i=>SS.produk[i].nama).join(', '):'');$('dsOk').disabled=dsPicks.length!==3}
+ function dsSimpan(){if(dsPicks.length!==3)return toast('Pilih tepat 3 parfum.');if(dsEdit>=0)cart[dsEdit].picks=[...dsPicks];else cart.push({tipe:'discovery',picks:[...dsPicks],qty:1,id:0,ml:0,bt:0});simpan();tutupModal();bukaKeranjang()}
+--- a/checkout.php
++++ b/checkout.php
+@@ -20,6 +20,7 @@
+     foreach (muat_produk() as $p) { $prod[$p['id']] = $p; }
+ 
+     $baris = []; $subtotal = 0; $decant = 0; $qtyTotal = 0; $botol = 0; $perProduk = []; $mlPerProduk = [];
++    $subReguler = 0; $qtyReguler = 0; $decantReguler = 0; // item reguler SAJA (tanpa Discovery Set) untuk dasar diskon
+     foreach ($items as $it) {
+         $q = (int)($it['qty'] ?? 0);
+         if (($it['tipe'] ?? '') === 'discovery') { // Paket Discovery Set: harga flat, WAJIB 3 parfum berbeda (2 ml)
+@@ -27,8 +28,13 @@
+             if ($q < 1 || $q > 20) { return ['err' => 'Jumlah paket Discovery Set tidak valid.']; }
+             $picks = array_values(array_unique(array_map('intval', (array)($it['picks'] ?? []))));
+             $ok = count($picks) === 3;
+-            foreach ($picks as $pid) { if (!isset($prod[$pid]) || !discovery_layak($prod[$pid])) { $ok = false; } }
+-            if (!$ok) { return ['err' => 'Paket Discovery Set: pilih tepat 3 parfum berbeda (ukuran 2 ml) yang tersedia.']; }
++            foreach ($picks as $pid) {
++                if (isset($prod[$pid]) && !in_array($prod[$pid]['tier'], DISCOVERY_TIER, true)) { // Tier A (Niche) & B (Timur Tengah) dilarang
++                    return ['err' => $prod[$pid]['brand'] . ' ' . $prod[$pid]['nama'] . ' tidak bisa dipilih: Paket Discovery Set hanya untuk parfum lokal Tier C dan D.'];
++                }
++                if (!isset($prod[$pid]) || !discovery_layak($prod[$pid])) { $ok = false; }
++            }
++            if (!$ok) { return ['err' => 'Paket Discovery Set: pilih tepat 3 parfum berbeda (Tier C/D, ukuran 2 ml) yang tersedia.']; }
+             $harga = (int)$set['discovery_harga'];
+             $detail = []; $modal = 0;
+             foreach ($picks as $pid) {
+@@ -51,7 +57,8 @@
+         if ($ml === 0 || $bt < 0 || $bt >= count(BOTOL)) { $bt = 0; }
+         $biayaBotol = BOTOL[$bt]['biaya'] * $q;
+         $subtotal += $harga * $q; $qtyTotal += $q; $botol += $biayaBotol;
+-        if ($ml > 0) { $decant += $harga * $q; $mlPerProduk[$id] = ($mlPerProduk[$id] ?? 0) + $ml * $q; }
++        $subReguler += $harga * $q; $qtyReguler += $q;
++        if ($ml > 0) { $decant += $harga * $q; $decantReguler += $harga * $q; $mlPerProduk[$id] = ($mlPerProduk[$id] ?? 0) + $ml * $q; }
+         $perProduk[$id] = ($perProduk[$id] ?? 0) + $q;
+         $baris[] = ['tipe' => 'produk', 'id' => $id, 'nama' => $p['brand'] . ' – ' . $p['nama'], 'ml' => $ml, 'qty' => $q, 'harga' => $harga,
+             'bt' => $bt, 'biaya_botol' => $biayaBotol, 'modal' => $ml === 0 ? $p['modal_fb'] : (int)round($p['modal_per_ml'] * $ml), 'detail' => null];
+@@ -84,10 +91,10 @@
+         if ($jarak > (float)$set['max_km']) { return ['err' => "Lokasi {$jarak} km dari toko, di luar jangkauan layanan ({$set['max_km']} km)."]; }
+         $ongkir = hitung_ongkir($jarak);
+     }
+-    // Diskon: kuantitas, belanja decant > Rp 100.000, lalu voucher berkuota
+-    $pct = $qtyTotal >= 5 ? 0.10 : ($qtyTotal >= 3 ? 0.05 : 0.0);
+-    $dKuantitas = (int)round($subtotal * $pct);
+-    $dBelanja = $decant > DISKON_BELANJA_MIN ? DISKON_BELANJA_NILAI : 0;
++    // Diskon kuantitas & belanja decant > Rp 100.000 HANYA dari item reguler (Discovery Set tidak ikut), lalu voucher berkuota
++    $pct = $qtyReguler >= 5 ? 0.10 : ($qtyReguler >= 3 ? 0.05 : 0.0);
++    $dKuantitas = (int)round($subReguler * $pct);
++    $dBelanja = $decantReguler > DISKON_BELANJA_MIN ? DISKON_BELANJA_NILAI : 0;
+     $setelah = max(0, $subtotal - $dKuantitas - $dBelanja);
+     $voucher = null; $dVoucher = 0;
+     $kode = strtoupper(trim((string)($in['voucher'] ?? '')));
+--- a/koneksi.php
++++ b/koneksi.php
+@@ -46,6 +46,8 @@
+     10 => '≈ 140–150x semprot · Pakai >1 bulan', 15 => '≈ 210x semprot · Travel size awet',
+ ];
+ 
++const DISCOVERY_TIER = ['C', 'D']; // Discovery Set hanya untuk parfum lokal (Tier C & D)
++
+ date_default_timezone_set('Asia/Jakarta');
+ if (session_status() === PHP_SESSION_NONE) {
+     session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
+@@ -266,12 +268,12 @@
+     if ($acuan <= 0 || $promo >= $acuan) {
+         return $normal;
+     }
+-    return max(1000, (int)(round($normal * $promo / $acuan / 500) * 500));
++    return max(1000, (int)(round($normal * $promo / $acuan / 1000) * 1000)); // dibulatkan ke kelipatan Rp 1.000 terdekat
+ }
+-/** Parfum yang boleh dipilih untuk Paket Discovery Set: tersedia dalam ukuran 2 ml. */
++/** Parfum yang boleh dipilih untuk Paket Discovery Set: Tier C/D (lokal) dan tersedia dalam ukuran 2 ml. */
+ function discovery_layak(array $p): bool
+ {
+-    return !$p['preloved'] && !$p['sealed'] && in_array(2, ukuran_tersedia($p), true);
++    return in_array($p['tier'], DISCOVERY_TIER, true) && !$p['preloved'] && !$p['sealed'] && in_array(2, ukuran_tersedia($p), true);
+ }
+ /** Teks baris item pesanan (produk biasa atau Discovery Set). */
+ function item_label(array $i): string
+--- a/database.sql
++++ b/database.sql
+@@ -200,7 +200,7 @@
+ 
+ -- ============================ DATA AWAL ============================
+ INSERT INTO pengaturan (id,nama_toko,wa_admin,instagram_url,shopee_url,rekening_teks,min_belanja,min_qty,max_km)
+-VALUES (1,'Sriwijaya Scent','6282175090674','','','BNI 1910200645 a.n. Sriwijaya Scent\nDANA / OVO / GoPay 0821-7509-0674',15000,1,25.0);
++VALUES (1,'Sriwijaya Scent','6282175090674','https://www.instagram.com/p/DfUhTqwGFZQ/?mdxt=OXh6OTdxNnpjMGI0','https://id.shp.ee/CwmAKA6N','BNI 1910200645 a.n. Sriwijaya Scent\nDANA / OVO / GoPay 0812-0000-0000',15000,1,25.0);
+ 
+ INSERT INTO kategori (kode,nama) VALUES
+ ('A','Niche & High-End Designer'),('B','Timur Tengah'),('C','Local Hype / Artisanal'),('D','Local Daily');
